@@ -1,4 +1,4 @@
-from local_ollama_client import LocalOllamaClient
+from .local_ollama_client import LocalOllamaClient
 import json
 
 

@@ -7,7 +7,7 @@ class ScriptGenerator:
     def __init__(self):
         # 设置模板环境
         self.env = Environment(
-            loader=FileSystemLoader('templates'),
+            loader=FileSystemLoader('../templates'),
             trim_blocks=True,  # 清理空白
             lstrip_blocks=True
         )
@@ -80,7 +80,7 @@ def test_generator():
     print(script)
 
     # 保存到文件
-    with open('generated_topology.py', 'w', encoding='utf-8') as f:
+    with open('../generated_topology.py', 'w', encoding='utf-8') as f:
         f.write(script)
 
     print("脚本已保存到 generated_topology.py")
