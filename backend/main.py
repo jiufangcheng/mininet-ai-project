@@ -195,64 +195,65 @@ if __name__ == '__main__':
 
 
 def convert_to_frontend_format(topology_data):
-    """将你的拓扑数据转换为前端需要的格式"""
+    """修复拓扑数据转换，确保主机也被显示"""
     nodes = []
     links = []
 
     try:
-        # 转换节点
-        device_id_map = {}  # 设备名称到节点ID的映射
-
+        # 提取所有设备
         for i, device in enumerate(topology_data.get("devices", [])):
             node_id = device.get("name", f"device_{i}")
             node_type = device.get("type", "host")
 
-            # 标准化设备类型
-            if node_type == "host":
-                frontend_type = "host"
-            elif node_type == "switch":
-                frontend_type = "switch"
+            # 设置不同的颜色和形状
+            color = "#97C2FC"  # 默认蓝色（主机）
+            shape = "ellipse"
+
+            if node_type == "switch":
+                color = "#FFA500"  # 橙色
+                shape = "box"
             elif node_type == "router":
-                frontend_type = "router"
-            else:
-                frontend_type = "host"  # 默认
+                color = "#32CD32"  # 绿色
+                shape = "diamond"
+            elif node_type == "controller":
+                color = "#9370DB"  # 紫色
+                shape = "triangle"
 
             nodes.append({
                 "id": node_id,
-                "type": frontend_type
+                "label": f"{node_id}\n({node_type})",
+                "type": node_type,
+                "shape": shape,
+                "color": color
             })
-            device_id_map[node_id] = node_id
 
-        # 转换链接
+        # 提取所有连接
+        link_set = set()  # 用集合避免重复
+
         for device in topology_data.get("devices", []):
             device_name = device.get("name")
             connections = device.get("connections", [])
 
             for connected_device in connections:
-                if connected_device in device_id_map:
-                    # 避免重复添加双向链接
-                    link_exists = any(
-                        (link["from"] == device_name and link["to"] == connected_device) or
-                        (link["from"] == connected_device and link["to"] == device_name)
-                        for link in links
-                    )
+                # 创建有序的连接对，确保唯一性
+                link_pair = tuple(sorted([device_name, connected_device]))
+                link_set.add(link_pair)
 
-                    if not link_exists:
-                        links.append({
-                            "from": device_name,
-                            "to": connected_device
-                        })
+        # 转换为前端需要的格式
+        for link in link_set:
+            links.append({
+                "from": link[0],
+                "to": link[1],
+                "length": 150
+            })
 
-        print(f"✅ 拓扑数据转换完成: {len(nodes)}个节点, {len(links)}个链接")
+        print(f"✅ 拓扑转换: {len(nodes)}节点, {len(links)}链接")
 
     except Exception as e:
-        print(f"⚠️ 拓扑数据转换出错: {e}, 返回空拓扑")
+        print(f"⚠️ 拓扑转换错误: {e}")
         return {"nodes": [], "links": []}
 
-    return {
-        "nodes": nodes,
-        "links": links
-    }
+    return {"nodes": nodes, "links": links}
 
 
 if __name__ == "__main__":

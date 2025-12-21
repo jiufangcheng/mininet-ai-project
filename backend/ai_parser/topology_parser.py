@@ -5,7 +5,7 @@ import json
 class TopologyParser:
     def __init__(self):
         # 使用本地Ollama客户端
-        self.client = LocalOllamaClient("myds-coder:6.7b")
+        self.client = LocalOllamaClient("myds2-coder:6.7b")
 
     def parse_topology(self, user_input):
         """解析用户输入的自然语言描述"""

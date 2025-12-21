@@ -1,4 +1,4 @@
-# test_local_model.py
+#测试用
 import requests
 import json
 
@@ -21,7 +21,7 @@ def test_topology_parsing():
         print(f"输入: {test_case}")
 
         payload = {
-            "model": "myds-coder:6.7b",  # 你在Ollama中创建的模型名称
+            "model": "myds2-coder:6.7b",  # 你在Ollama中创建的模型名称
             "prompt": test_case,
             "stream": False
         }

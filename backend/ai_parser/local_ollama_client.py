@@ -4,7 +4,7 @@ import re
 
 
 class LocalOllamaClient:
-    def __init__(self, model_name="myds-coder:6.7b", base_url="http://localhost:11434"):
+    def __init__(self, model_name="myds2-coder:6.7b", base_url="http://localhost:11434"):
         self.model_name = model_name
         self.base_url = base_url
         self.api_url = f"{base_url}/api/generate"
@@ -42,7 +42,8 @@ class LocalOllamaClient:
 
         # 清理响应，提取JSON
         clean_response = self._clean_json_response(response)
-
+        #测试用
+        print(f"📄 AI原始返回: {clean_response}")
         try:
             return json.loads(clean_response)
         except json.JSONDecodeError:
@@ -70,10 +71,10 @@ class LocalOllamaClient:
 
 # 测试函数
 def test_local_client():
-    client = LocalOllamaClient("myds-coder:6.7b")
+    client = LocalOllamaClient("myds2-coder:6.7b")
 
     # 测试简单拓扑
-    result = client.parse_topology("两个主机连接一个交换机")
+    result = client.parse_topology("创建一个网络，包含一个控制器，连接两台交换机，每台交换机连接三台主机。")
     print("测试结果:", json.dumps(result, indent=2, ensure_ascii=False))
 
 
