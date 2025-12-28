@@ -1,0 +1,149 @@
+#!/usr/bin/env python
+from mininet.net import Mininet
+from mininet.node import Controller, Host, OVSSwitch, Node
+from mininet.cli import CLI
+from mininet.log import setLogLevel, info
+from mininet.link import TCLink
+import time
+
+def createTopology():
+    """自动生成的网络拓扑 - {{ topology_type }}类型"""
+    info('*** 创建拓扑结构\\n')
+
+    # 初始化网络
+    net = Mininet(
+        controller=Controller,
+        switch=OVSSwitch,
+        link=TCLink,
+        autoSetMacs=True,
+        autoStaticArp=True
+    )
+
+    # 添加控制器
+    info('*** 添加控制器\\n')
+    c0 = net.addController('c0')
+
+    # 自动生成的设备部分
+    {% for device in devices %}
+    {% if device.type != 'controller' %}  {# 跳过控制器 #}
+    # 添加 {{ device.type }}: {{ device.name }}
+    {{ device.name }} = net.add{{ device.type|capitalize }}('{{ device.name }}'{% if device.type == 'host' and device.get('ip') %}, ip='{{ device.ip }}'{% endif %})
+    {% endif %}
+    {% endfor %}
+
+    # 自动生成的链接部分
+    {% for link in links %}
+    # 链接: {{ link.device1 }} ↔ {{ link.device2 }}
+    net.addLink({{ link.device1 }}, {{ link.device2 }})
+    {% endfor %}
+
+    return net
+
+def configureNetwork(net):
+    """配置网络参数"""
+    info('\\n*** 配置网络参数\\n')
+
+    # IP地址配置
+    {% if hosts_with_ip %}
+    info('*** 配置主机IP地址\\n')
+    {% for host in hosts_with_ip %}
+    {% if host.ip %}
+    net.get('{{ host.name }}').setIP('{{ host.ip.split("/")[0] }}', {{ host.ip.split("/")[1] }})
+    info('  {:<10}: {:<20}\\n'.format('{{ host.name }}', '{{ host.ip }}'))
+    {% if host.gateway %}
+    net.get('{{ host.name }}').cmd('ip route add default via {{ host.gateway }}')
+    info('  {:<10}: 网关 {:<15}\\n'.format('{{ host.name }}', '{{ host.gateway }}'))
+    {% endif %}
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    {% if routers_with_ip %}
+    info('*** 配置路由器接口IP\\n')
+    {% for router in routers_with_ip %}
+    {% if router.ip %}
+    net.get('{{ router.name }}').setIP('{{ router.ip.split("/")[0] }}', {{ router.ip.split("/")[1] }})
+    info('  {:<10}: {:<20}\\n'.format('{{ router.name }}', '{{ router.ip }}'))
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    {% if route_commands %}
+    info('*** 配置静态路由\\n')
+    {% for route in route_commands %}
+    net.get('{{ route.device }}').cmd('{{ route.command }}')
+    info('  {:<10}: {:<20}\\n'.format('{{ route.device }}', '{{ route.command }}'))
+    {% endfor %}
+    {% endif %}
+
+    # 启用IP转发（如果是路由器）
+    {% for router in routers_with_ip %}
+    net.get('{{ router.name }}').cmd('sysctl -w net.ipv4.ip_forward=1')
+    {% endfor %}
+
+    # 显示子网信息
+    info('\\n*** 网络子网信息\\n')
+    {% for subnet in subnets %}
+    info('  - {{ subnet }}\\n')
+    {% endfor %}
+
+def testConnectivity(net):
+    """测试网络连通性"""
+    info('\\n*** 测试网络连通性\\n')
+
+    # 等待网络稳定
+    time.sleep(2)
+
+    # 测试所有主机之间的连通性
+    info('*** 执行全网连通性测试\\n')
+    net.pingAll()
+
+    # 测试特定子网连通性
+    {% for subnet in subnets %}
+    info('*** 测试子网 {{ subnet }} 连通性\\n')
+    hosts_in_subnet = []
+    {% for host in hosts_with_ip %}
+    {% if host.subnet == subnet %}
+    hosts_in_subnet.append('{{ host.name }}')
+    {% endif %}
+    {% endfor %}
+    {% if hosts_in_subnet|length > 1 %}
+    for i in range(len(hosts_in_subnet)):
+        for j in range(i+1, len(hosts_in_subnet)):
+            h1 = net.get(hosts_in_subnet[i])
+            h2 = net.get(hosts_in_subnet[j])
+            result = h1.cmd('ping -c 2 {}'.format(h2.IP()))
+            if '0% packet loss' in result:
+                info('  ✓ {:<10} -> {:<10}: 连通\\n'.format(hosts_in_subnet[i], hosts_in_subnet[j]))
+            else:
+                info('  ✗ {:<10} -> {:<10}: 不通\\n'.format(hosts_in_subnet[i], hosts_in_subnet[j]))
+    {% endif %}
+    {% endfor %}
+
+def run():
+    """运行拓扑"""
+    setLogLevel('info')
+
+    # 创建拓扑
+    net = createTopology()
+
+    # 启动网络
+    info('*** 启动网络\\n')
+    net.start()
+
+    # 配置网络
+    configureNetwork(net)
+
+    # 测试连通性
+    testConnectivity(net)
+
+    # 运行CLI
+    info('\\n*** 运行CLI (输入exit退出)\\n')
+    CLI(net)
+
+    # 停止网络
+    info('\\n*** 停止网络\\n')
+    net.stop()
+
+if __name__ == '__main__':
+    run()

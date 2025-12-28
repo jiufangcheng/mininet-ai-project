@@ -5,7 +5,7 @@ from .local_ollama_client import LocalOllamaClient
 
 class AdvancedTopologyParser:
     def __init__(self):
-        self.client = LocalOllamaClient("deepseek-coder:6.7b")
+        self.client = LocalOllamaClient("myds2-coder:6.7b")
 
     def parse_topology(self, user_input):
         """三步解析法：理解→规划→生成"""

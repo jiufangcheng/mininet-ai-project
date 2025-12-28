@@ -12,25 +12,39 @@ function App() {
   const handleGenerate = async () => {
     setLoading(true);
     setScript('# 正在生成脚本，请稍候...');
-    
-    try {
-      // 请求 Windows 本地的 FastAPI
-      const res = await axios.post('http://localhost:8001/api/generate', {
-        description: inputText
-      });
+     try {
+    // 1. 先测试后端连接
+    console.log("测试后端连接...");
+    const healthCheck = await axios.get('http://localhost:8001/health', { timeout: 5000 });
+    console.log("健康检查结果:", healthCheck.data);
 
-      if (res.data.status === 'success') {
-        setScript(res.data.script);
-        setTopology(res.data.topology);
-      } else {
-        setScript(res.data.script); // 显示错误信息
-      }
-    } catch (error) {
-      console.error(error);
-      setScript('# 错误: 无法连接到后端服务器。\n# 请确保 python main.py 正在运行，并且 Ollama 服务正常。');
+    // 2. 发送生成请求
+    console.log("发送生成请求...");
+    const res = await axios.post('http://localhost:8001/api/generate', {
+      description: inputText
+    }, { timeout: 30000 });
+
+    if (res.data.status === 'success') {
+      setScript(res.data.script);
+      setTopology(res.data.topology);
+    } else {
+      setScript(`# 错误: ${res.data.message}\n${res.data.script}`);
     }
-    setLoading(false);
-  };
+  } catch (error) {
+    console.error("详细错误:", error);
+    if (error.code === 'ECONNREFUSED') {
+      setScript('# 错误: 无法连接到后端服务器。\n请确保后端服务正在运行：python main.py\n当前尝试连接: http://localhost:8001');
+    } else if (error.response) {
+      setScript(`# 错误: 后端返回错误 (${error.response.status})\n${error.response.data.message || '未知错误'}`);
+    } else if (error.request) {
+      setScript('# 错误: 请求已发送但没有收到响应\n可能是后端服务已崩溃或网络问题');
+    } else {
+      setScript(`# 错误: ${error.message}`);
+    }
+  }
+  setLoading(false);
+};
+
 
   // 下载脚本文件的功能
   const handleDownload = () => {
