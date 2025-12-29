@@ -1,0 +1,411 @@
+
+#!/usr/bin/env python
+"""
+自动生成的Mininet拓扑脚本
+拓扑类型: {{ topology_type }}
+生成时间: {{ generation_time }}
+测试用:模板为mininet_template_vlan
+"""
+
+from mininet.net import Mininet
+from mininet.node import Controller, OVSSwitch, Host
+from mininet.cli import CLI
+from mininet.log import setLogLevel, info
+from mininet.link import TCLink
+import time
+
+{# 判断VLAN模式 #}
+{% if vlan_mode == "single_switch" %}
+{# 单交换机多VLAN模板 #}
+
+def createTopology():
+    """自动生成的网络拓扑 - {{ topology_type }}类型"""
+    info('*** 创建网络拓扑\n')
+
+    # 创建Mininet网络
+    net = Mininet(
+        controller=Controller,
+        switch=OVSSwitch,
+        host=Host,
+        link=TCLink,
+        autoSetMacs=True,
+        autoStaticArp=True
+    )
+
+    info('*** 添加控制器\n')
+    # 添加控制器（控制平面设备）
+    c0 = net.addController('c0')
+
+    info('*** 添加设备\n')
+    {% for device in devices %}
+    {% if device.type == "switch" %}
+    # 添加交换机 {{ device.name }}
+    {{ device.name }} = net.addSwitch('{{ device.name }}')
+    {% elif device.type == "host" %}
+    # 添加主机 {{ device.name }}
+    {{ device.name }} = net.addHost('{{ device.name }}')
+    {% elif device.type == "router" %}
+    # 添加路由器 {{ device.name }} (Mininet中用Host模拟)
+    {{ device.name }} = net.addHost('{{ device.name }}')
+    {% endif %}
+    {% endfor %}
+
+    info('*** 创建数据链路\n')
+    {# 注意：这里不会生成控制器到交换机的数据链路 #}
+    {% for link in links %}
+    # 连接 {{ link.device1 }} 和 {{ link.device2 }}
+    net.addLink({{ link.device1 }}, {{ link.device2 }})
+    {% endfor %}
+
+    return net
+
+def configureVLAN(net):
+    """配置单交换机多VLAN"""
+    info('\n*** 配置VLAN\n')
+
+    {# 配置交换机端口VLAN #}
+    {% for device in devices if device.type == "switch" %}
+    try:
+        switch = net.get('{{ device.name }}')
+
+        {# 为主机端口分配VLAN #}
+        {% for host in devices if host.type == "host" %}
+        {# 计算端口号 #}
+        {% set port_index = loop.index0 %}
+        {% if host.vlan %}
+        # 端口{{ port_index }} ({{ host.name }}) → VLAN{{ host.vlan }}
+        switch.cmd(f'ovs-vsctl set port {{ device.name }}-eth{{ port_index }} tag={{ host.vlan }}')
+        info(f'  端口{{ port_index }} ({{ host.name }}): VLAN{{ host.vlan }}\n')
+        {% endif %}
+        {% endfor %}
+
+    except Exception as e:
+        info(f'  ❌ 配置交换机 {{ device.name }} VLAN失败: {e}\n')
+    {% endfor %}
+
+    info('*** VLAN配置完成\n')
+def configureNetwork(net):
+    """配置网络参数"""
+    info('\n*** 配置网络参数\n')
+
+    {# 检查是否有路由器 #}
+    {% set has_router = devices | selectattr("type", "equalto", "router") | list | length > 0 %}
+
+    {# 配置主机 #}
+    {% for device in devices if device.type == "host" and device.ip %}
+    # 配置主机 {{ device.name }}
+    try:
+        host = net.get('{{ device.name }}')
+        ip_parts = '{{ device.ip }}'.split('/')
+        ip_address = ip_parts[0]
+        prefix_len = int(ip_parts[1]) if len(ip_parts) > 1 else 24
+        host.setIP(ip_address, prefix_len)
+
+        {# 只有在有路由器且有网关时才配置默认路由 #}
+        {% if device.gateway and has_router %}
+        host.cmd('ip route add default via {{ device.gateway }}')
+        info('  ✅ 主机 {{ device.name }}: IP={{ device.ip }}, 网关={{ device.gateway }}\n')
+        {% else %}
+        info('  ✅ 主机 {{ device.name }}: IP={{ device.ip }}\n')
+        {% endif %}
+    except Exception as e:
+        info(f'  ❌ 配置主机 {{ device.name }} 失败: {e}\n')
+    {% endfor %}
+def testConnectivity(net):
+    """测试网络连通性"""
+    info('\n*** 测试网络连通性\n')
+
+    # 获取所有主机（过滤掉交换机和控制器）
+    hosts = [h for h in net.hosts if h.name.startswith('h')]
+
+    if len(hosts) >= 2:
+        # 测试前两个主机的连通性
+        h1, h2 = hosts[0], hosts[1]
+        info(f'  测试 {h1.name} -> {h2.name} ...\n')
+        result = h1.cmd('ping -c 2 -W 1', h2.IP())
+        if '2 received' in result:
+            info('  ✅ 基础连通性测试通过\n')
+        else:
+            info('  ⚠️ 连通性测试失败\n')
+    else:
+        info('  ⚠️ 主机数量不足，跳过连通性测试\n')
+
+
+{% elif vlan_mode == "multi_switch_with_router" %}
+{# 多交换机+路由器模板 #}
+
+def createTopology():
+    """多交换机+VLAN间路由拓扑"""
+    info('*** 创建网络拓扑\n')
+
+    net = Mininet(
+        controller=Controller,
+        switch=OVSSwitch,
+        host=Host,
+        link=TCLink,
+        autoSetMacs=True,
+        autoStaticArp=True
+    )
+
+    info('*** 添加控制器\n')
+    c0 = net.addController('c0')
+
+    info('*** 添加设备\n')
+    {# 添加设备 #}
+    {% for device in devices %}
+    {% if device.type == "router" %}
+    # 添加路由器 {{ device.name }}
+    {{ device.name }} = net.addHost('{{ device.name }}')
+    {% elif device.type == "switch" %}
+    # 添加交换机 {{ device.name }}
+    {{ device.name }} = net.addSwitch('{{ device.name }}')
+    {% elif device.type == "host" %}
+    # 添加主机 {{ device.name }}
+    {{ device.name }} = net.addHost('{{ device.name }}')
+    {% endif %}
+    {% endfor %}
+
+    info('*** 创建数据链路\n')
+    {# 生成唯一的链路列表，避免重复 #}
+    {% set processed_links = [] %}
+    {% for link in links %}
+    {% set link_key = (link.device1, link.device2) %}
+    {% set reverse_key = (link.device2, link.device1) %}
+
+    {% if link_key not in processed_links and reverse_key not in processed_links %}
+    # 连接 {{ link.device1 }} 和 {{ link.device2 }}
+    net.addLink({{ link.device1 }}, {{ link.device2 }})
+    {% set _ = processed_links.append(link_key) %}
+    {% else %}
+    {# 已存在的链路，跳过 #}
+    {% endif %}
+    {% endfor %}
+
+    return net
+
+
+{# 修复后的 configureVLAN 函数 #}
+def configureVLAN(net):
+    """配置多交换机单VLAN"""
+    info('\n*** 配置VLAN\n')
+
+    {# 配置交换机VLAN #}
+    {% for device in devices if device.type == "switch" and device.vlan %}
+    {# 计算交换机连接的设备，确定端口号 #}
+    {% set connected_devices = [] %}
+    {% for link in links if link.device1 == device.name or link.device2 == device.name %}
+    {% set connected_device = link.device2 if link.device1 == device.name else link.device1 %}
+    {% set _ = connected_devices.append(connected_device) %}
+    {% endfor %}
+
+    try:
+        switch = net.get('{{ device.name }}')
+        vlan_id = {{ device.vlan }}
+
+        info(f'  📡 交换机 {{ device.name }} 配置VLAN{vlan_id}\n')
+
+
+        {% for connected_device in connected_devices %}
+        {# 通过设备名称前缀推断设备类型 #}
+        {% if connected_device.startswith("r") %}
+        {% set conn_desc = "路由器" %}
+        {% elif connected_device.startswith("h") %}
+        {% set conn_desc = "主机" %}
+        {% else %}
+        {% set conn_desc = connected_device %}
+        {% endif %}
+
+        {# 使用 loop.index0 获取当前索引（从0开始） #}
+        # 端口{{ loop.index0 }} (连接 {{ conn_desc }} {{ connected_device }})
+        switch.cmd(f'ovs-vsctl set port {{ device.name }}-eth{{ loop.index0 }} tag={vlan_id}')
+        info(f'    端口{{ loop.index0 }} (连接 {{ connected_device }}): VLAN{vlan_id}\n')
+        {% endfor %}
+
+    except Exception as e:
+        info(f'  ❌ 配置交换机 {{ device.name }} VLAN失败: {e}\n')
+    {% endfor %}
+
+    info('*** VLAN配置完成\n')
+
+
+def configureNetwork(net):
+    """配置网络参数"""
+    info('\n*** 配置网络参数\n')
+
+    {# 1. 配置路由器（如果存在） #}
+    {% for device in devices if device.type == "router" %}
+    {# 为路由器分配接口IP #}
+    {% if device.interfaces %}
+    # 配置路由器 {{ device.name }}
+    try:
+        router = net.get('{{ device.name }}')
+
+        # 启用IP转发
+        router.cmd('sysctl -w net.ipv4.ip_forward=1')
+        info(f'  ✅ 路由器 {{ device.name }}: 启用IP转发\n')
+
+        {# 为每个接口配置IP #}
+        {% for interface in device.interfaces %}
+        {# 提取IP地址和掩码 #}
+        {% if interface.ip %}
+        {% set ip_parts = interface.ip.split('/') %}
+        {% set ip_address = ip_parts[0] %}
+        {% set prefix_len = ip_parts[1] if ip_parts|length > 1 else 24 %}
+
+        {# 计算接口号（从0开始） #}
+        {% set interface_index = loop.index0 %}
+
+        # 配置接口{{ interface_index }} ({{ interface.name }})
+        router.cmd('ip addr add {{ ip_address }}/{{ prefix_len }} dev {{ device.name }}-eth{{ interface_index }}')
+        router.cmd('ip link set {{ device.name }}-eth{{ interface_index }} up')
+        info(f'    接口{{ interface_index }}: IP={{ interface.ip }}, 连接: {{ interface.connected_to }}\n')
+        {% endif %}
+        {% endfor %}
+
+    except Exception as e:
+        info(f'  ❌ 配置路由器 {{ device.name }} 失败: {e}\n')
+    {% endif %}
+    {% endfor %}
+
+    {# 2. 配置主机 #}
+    {% for device in devices if device.type == "host" and device.ip %}
+    # 配置主机 {{ device.name }}
+    try:
+        host = net.get('{{ device.name }}')
+        {% set ip_parts = device.ip.split('/') %}
+        {% set ip_address = ip_parts[0] %}
+        {% set prefix_len = ip_parts[1] if ip_parts|length > 1 else 24 %}
+        host.setIP('{{ ip_address }}', {{ prefix_len }})
+
+        {% if device.gateway %}
+        # 配置默认网关
+        host.cmd('ip route add default via {{ device.gateway }}')
+        info('  ✅ 主机 {{ device.name }}: IP={{ device.ip }}, 网关={{ device.gateway }}\n')
+        {% else %}
+        info('  ✅ 主机 {{ device.name }}: IP={{ device.ip }}\n')
+        {% endif %}
+
+    except Exception as e:
+        info(f'  ❌ 配置主机 {{ device.name }} 失败: {e}\n')
+    {% endfor %}
+
+    info('*** 网络配置完成\n')
+
+
+def testConnectivity(net):
+    """增强版网络连通性测试"""
+    info('\n*** 测试网络连通性\n')
+
+    {# 测试同一VLAN内通信 #}
+    {% if vlan_requirements %}
+    info('*** 测试同一VLAN内通信\n')
+
+    {% for vlan in vlan_requirements %}
+    {# 找出此VLAN下的所有主机 #}
+    {% set vlan_hosts = [] %}
+    {% for device in devices if device.type == "host" and device.vlan == vlan.vlan_id %}
+    {% set _ = vlan_hosts.append(device.name) %}
+    {% endfor %}
+
+    {# 如果此VLAN有至少2个主机，测试它们之间的通信 #}
+    {% if vlan_hosts|length >= 2 %}
+    # 测试VLAN{{ vlan.vlan_id }}内通信
+    h1 = net.get('{{ vlan_hosts[0] }}')
+    h2 = net.get('{{ vlan_hosts[1] }}')
+    info(f'  测试 {{ vlan_hosts[0] }} -> {{ vlan_hosts[1] }} (VLAN{{ vlan.vlan_id }}内)...\n')
+    result = h1.cmd('ping -c 2 -W 1', h2.IP())
+    if '2 received' in result:
+        info('  ✅ VLAN{{ vlan.vlan_id }}内通信正常\n')
+    else:
+        info('  ❌ VLAN{{ vlan.vlan_id }}内通信失败\n')
+    {% endif %}
+    {% endfor %}
+
+    {# 测试跨VLAN通信（如果有多个VLAN） #}
+    {% if vlan_requirements|length >= 2 %}
+    info('*** 测试跨VLAN通信 (通过路由器)\n')
+
+    {# 从不同的VLAN中取一个主机进行测试 #}
+    {% set test_hosts = [] %}
+    {% for vlan in vlan_requirements %}
+    {% for device in devices if device.type == "host" and device.vlan == vlan.vlan_id %}
+    {% if test_hosts|length < 2 %}
+    {% set _ = test_hosts.append(device.name) %}
+    {% endif %}
+    {% endfor %}
+    {% endfor %}
+
+    {% if test_hosts|length >= 2 %}
+    # 测试 {{ test_hosts[0] }} -> {{ test_hosts[1] }} (跨VLAN)
+    h1 = net.get('{{ test_hosts[0] }}')
+    h2 = net.get('{{ test_hosts[1] }}')
+    info(f'  测试 {{ test_hosts[0] }} -> {{ test_hosts[1] }} (跨VLAN)...\n')
+    result = h1.cmd('ping -c 2 -W 1', h2.IP())
+    if '2 received' in result:
+        info('  ✅ 跨VLAN通信正常 (VLAN间路由工作)\n')
+    else:
+        info('  ❌ 跨VLAN通信失败 (检查路由器配置)\n')
+    {% endif %}
+    {% endif %}
+
+    {% else %}
+    {# 无VLAN时的基础测试 #}
+    # 获取所有主机
+    hosts = [h for h in net.hosts if h.name.startswith('h')]
+
+    if len(hosts) >= 2:
+        # 测试前两个主机的连通性
+        h1, h2 = hosts[0], hosts[1]
+        info(f'  测试 {h1.name} -> {h2.name} ...\n')
+        result = h1.cmd('ping -c 2 -W 1', h2.IP())
+        if '2 received' in result:
+            info('  ✅ 基础连通性测试通过\n')
+        else:
+            info('  ⚠️ 连通性测试失败\n')
+    else:
+        info('  ⚠️ 主机数量不足，跳过连通性测试\n')
+    {% endif %}
+
+
+{% endif %}
+
+
+
+
+if __name__ == '__main__':
+    setLogLevel('info')
+
+    info('=' * 60 + '\n')
+    info('🚀 启动Mininet网络拓扑\n')
+    info('拓扑类型: {{ topology_type }}\n')
+    info('生成时间: {{ generation_time }}\n')
+    info('=' * 60 + '\n')
+
+    # 创建拓扑
+    net = createTopology()
+
+    # 启动网络
+    net.start()
+    time.sleep(2)  # 等待网络稳定
+    {# 只有在有VLAN需求时才配置VLAN #}
+    {% if vlan_requirements %}
+    # 配置VLAN
+    configureVLAN(net)
+    {% endif %}
+    # 配置网络
+    configureNetwork(net)
+
+    # 测试连通性
+    testConnectivity(net)
+
+    info('=' * 60 + '\n')
+    info('🌐 网络已就绪\n')
+    info('常用命令: pingall, nodes, links, dump\n')
+    info('=' * 60 + '\n')
+
+    # 进入CLI
+    CLI(net)
+
+    # 停止网络
+    net.stop()
+    info('👋 网络已停止\n')

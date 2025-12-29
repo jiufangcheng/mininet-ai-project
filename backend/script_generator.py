@@ -16,13 +16,15 @@ class ScriptGenerator:
         # 注册自定义过滤器
         self.env.filters['get_gateway'] = self.get_gateway_from_subnet
 
-    def generate_script(self, topology_data):
+    def generate_script(self, topology_data,emplate_name):
         """生成Mininet脚本"""
+
         # 准备模板数据
         template_data = self._prepare_template_data(topology_data)
 
+
         # 渲染模板
-        template = self.env.get_template('mininet_template.j2')
+        template = self.env.get_template(emplate_name)
         script_content = template.render(**template_data)
 
         return script_content
@@ -76,6 +78,8 @@ class ScriptGenerator:
             'devices': devices,
             'links': links,
             'topology_type': topology_data.get('topology_type', 'custom'),
+            'vlan_requirements': topology_data.get('vlan_requirements', []),
+            'vlan_mode': topology_data.get('vlan_mode', 'no_vlan'),
             'generation_time': datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
     def _extract_links(self, devices):

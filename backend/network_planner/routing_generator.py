@@ -47,38 +47,59 @@ class RoutingGenerator:
         print(f"✅ 生成 {len(self.routes)} 条路由配置")
         return self.routes
 
+    # 在 routing_generator.py 的 _build_ip_mappings 方法中更新
     def _build_ip_mappings(self, topology_data: Dict):
-        """构建设备的IP和子网映射"""
+        """构建设备IP映射 - 更新版"""
         devices = topology_data.get("devices", [])
 
         for device in devices:
             device_name = device.get("name", "")
 
-            # 记录设备IP
+            # 处理子网映射
+            if device_name not in self.device_subnet_map:
+                self.device_subnet_map[device_name] = []
+
+            # 添加子网
+            if "subnet" in device:
+                subnet = device["subnet"]
+                if isinstance(subnet, str) and subnet not in self.device_subnet_map[device_name]:
+                    self.device_subnet_map[device_name].append(subnet)
+
+            if "subnets" in device:
+                subnets = device["subnets"]
+                if isinstance(subnets, list):
+                    for subnet in subnets:
+                        if subnet not in self.device_subnet_map[device_name]:
+                            self.device_subnet_map[device_name].append(subnet)
+                elif isinstance(subnets, str) and subnets not in self.device_subnet_map[device_name]:
+                    self.device_subnet_map[device_name].append(subnets)
+
+            # 处理IP映射
             if "ip" in device:
                 self.device_ip_map[device_name] = device["ip"]
 
             if "management_ip" in device:
                 self.device_ip_map[device_name] = device["management_ip"]
 
-            # 记录设备接口IP
+            # 处理路由器接口IP
             if "interfaces" in device:
                 for interface in device.get("interfaces", []):
                     intf_name = interface.get("name", "")
                     intf_ip = interface.get("ip", "")
                     if intf_ip:
-                        self.device_ip_map[f"{device_name}_{intf_name}"] = intf_ip
+                        # 记录接口映射
+                        map_key = f"{device_name}_{intf_name}"
+                        self.device_ip_map[map_key] = intf_ip
 
-            # 记录设备子网
-            if "subnet" in device:
-                self.device_subnet_map[device_name] = device["subnet"]
-
-            if "subnets" in device:
-                for subnet in device.get("subnets", []):
-                    if device_name not in self.device_subnet_map:
-                        self.device_subnet_map[device_name] = []
-                    self.device_subnet_map[device_name].append(subnet)
-
+                        # 记录对端设备
+                        connected_to = interface.get("connected_to", "")
+                        if connected_to:
+                            # 在子网映射中添加关联
+                            subnet = interface.get("subnet", "")
+                            if subnet and device_name not in self.device_subnet_map:
+                                self.device_subnet_map[device_name] = []
+                            if subnet and subnet not in self.device_subnet_map[device_name]:
+                                self.device_subnet_map[device_name].append(subnet)
     def _process_ai_routing_requirements(self, topology_data: Dict):
         """处理AI提供的路由需求"""
         routing_requirements = topology_data.get("routing_requirements", [])

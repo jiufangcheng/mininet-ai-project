@@ -1,352 +1,597 @@
 """
-IP自动规划模块
-负责为网络拓扑中的设备自动分配IP地址
+修正版IP规划器 - 支持VLAN感知的IP分配
+包含三种模式：
+1. 无VLAN模式
+2. 单交换机多VLAN模式
+3. 多交换机+VLAN路由模式
 """
 
 import ipaddress
-import re
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set, Tuple
 
 
 class IPPlanner:
     def __init__(self, base_network: str = "10.0.0.0/16"):
         """
         初始化IP规划器
-
-        Args:
-            base_network: 基础网络地址，默认使用10.0.0.0/16
         """
         self.base_network = ipaddress.IPv4Network(base_network)
-        self.used_subnets = set()  # 记录已使用的子网
-        self.device_ip_map = {}  # 设备IP映射表
-        self.subnet_counter = 0  # 子网计数器
+        self.used_subnets = set()  # 已使用的子网
+        self.device_ip_map = {}    # 设备IP映射
+        self.interface_ip_map = {}  # 接口IP映射
 
-        # 预定义子网规划
-        self.subnet_plan = {
-            "infrastructure": "10.0.0.0/24",  # 基础设施网络
-            "management": "10.0.1.0/24",  # 管理网络
-            "user": "10.0.2.0/24",  # 用户网络起点
+        # 网络段规划
+        self.segments = {
+            "management": "10.0.0.0/24",    # 管理网络
+            "infrastructure": "10.0.1.0/24",  # 基础设施
         }
 
-        # 设备类型到子网掩码的映射
-        self.device_subnet_mask = {
-            "host": 24,  # 主机使用/24网络
-            "switch": 24,  # 交换机管理网络
-            "router": 30,  # 路由器接口使用/30
-            "controller": 24  # 控制器管理网络
-        }
+        # 子网分配计数器
+        self.subnet_counter = 2  # 从10.0.2.0开始分配主机子网
+        self.router_link_counter = 100  # 路由器间链路从10.0.100.0开始
 
     def assign_ips(self, topology_data: Dict) -> Dict:
         """
-        为拓扑中的所有设备分配IP地址
-
-        Args:
-            topology_data: 拓扑数据，包含devices列表
-
-        Returns:
-            增强后的拓扑数据，包含IP地址信息
+        智能IP规划 - 支持VLAN感知
         """
-        if not topology_data or "devices" not in topology_data:
-            return topology_data
+        print("🔧 开始智能IP规划...")
 
-        print("🔧 开始IP地址规划...")
-
-        # 重置规划器状态
+        # 重置状态
         self.used_subnets.clear()
         self.device_ip_map.clear()
-        self.subnet_counter = 0
+        self.interface_ip_map.clear()
+        self.subnet_counter = 2
+        self.router_link_counter = 100
 
-        # 按设备类型分组
-        routers = []
-        switches = []
-        hosts = []
-        controllers = []
+        devices = topology_data.get("devices", [])
 
-        for device in topology_data["devices"]:
-            device_type = device.get("type", "host")
-            if device_type == "router":
-                routers.append(device)
-            elif device_type == "switch":
-                switches.append(device)
-            elif device_type == "controller":
-                controllers.append(device)
-            elif device_type == "host":
-                hosts.append(device)
+        # 检测VLAN模式
+        vlan_mode = topology_data.get("vlan_mode", "unknown")
+        vlan_requirements = topology_data.get("vlan_requirements", [])
 
-        # 1. 为控制器分配管理IP
-        for i, controller in enumerate(controllers):
-            controller_ip = f"10.0.0.{i + 10}/24"
-            controller["ip"] = controller_ip
-            controller["gateway"] = "10.0.0.1"
-            controller["subnet"] = "10.0.0.0/24"
-            self.device_ip_map[controller["name"]] = controller_ip
-            print(f"  ✅ 控制器 {controller['name']} 分配IP: {controller_ip}")
+        print(f"  📊 VLAN模式: {vlan_mode}")
+        print(f"  📊 VLAN需求数量: {len(vlan_requirements)}")
 
-        # 2. 为交换机分配管理IP
-        for i, switch in enumerate(switches):
-            switch_ip = f"10.0.1.{i + 10}/24"
-            switch["management_ip"] = switch_ip
-            switch["gateway"] = "10.0.1.1"
-            switch["subnet"] = "10.0.1.0/24"
-            self.device_ip_map[switch["name"]] = switch_ip
-            print(f"  ✅ 交换机 {switch['name']} 管理IP: {switch_ip}")
+        if vlan_mode == "single_switch" and vlan_requirements:
+            # 单交换机多VLAN场景
+            return self._assign_ips_single_switch_vlan(devices, vlan_requirements, topology_data)
+        elif vlan_mode == "multi_switch_with_router":
+            # 多交换机+路由器场景
+            return self._assign_ips_multi_switch_vlan(devices, vlan_requirements, topology_data)
+        else:
+            # 无VLAN场景
+            return self._assign_ips_no_vlan(devices, topology_data)
 
-            # 为交换机连接的设备分配子网
-            self._assign_subnet_for_switch(switch, topology_data)
+    def _assign_ips_no_vlan(self, devices: List[Dict], topology_data: Dict) -> Dict:
+        """
+        无VLAN场景的IP分配
+        原有的逻辑，用于没有VLAN需求的场景
+        """
+        print("  🔧 无VLAN模式IP规划...")
 
-        # 3. 为主机分配IP地址
-        host_subnet_base = 2  # 从10.0.2.0/24开始
-        host_counter = 1
+        # 分析拓扑结构
+        topology_info = self._analyze_topology(devices)
 
-        for i, host in enumerate(hosts):
-            # 确定主机属于哪个交换机
-            switch = self._find_connected_switch(host, switches, topology_data)
+        # 为每个交换机分配子网
+        self._assign_subnets_to_switches_no_vlan(topology_info)
 
-            if switch and "subnets" in switch and switch["subnets"]:
-                # 使用交换机分配的子网
-                subnet = switch["subnets"][0]  # 使用第一个子网
-                subnet_obj = ipaddress.IPv4Network(subnet)
-                host_ip = str(subnet_obj.network_address + host_counter)
-                host["ip"] = f"{host_ip}/{subnet_obj.prefixlen}"
-                host["gateway"] = str(subnet_obj.network_address + 1)
-                host["subnet"] = subnet
-                host_counter += 1
-            else:
-                # 使用默认子网
-                host_ip = f"10.0.{host_subnet_base}.{host_counter}/24"
-                host["ip"] = host_ip
-                host["gateway"] = f"10.0.{host_subnet_base}.1"
-                host["subnet"] = f"10.0.{host_subnet_base}.0/24"
-                host_subnet_base += 1
-                host_counter += 1
+        # 为主机分配IP
+        self._assign_host_ips_no_vlan(topology_info)
 
-            self.device_ip_map[host["name"]] = host["ip"]
-            print(f"  ✅ 主机 {host['name']} 分配IP: {host['ip']} 网关: {host['gateway']}")
+        # 为路由器分配接口IP
+        self._assign_router_interfaces_no_vlan(topology_info)
+        # 验证和生成摘要
+        topology_data["ip_summary"] = self._generate_summary(devices)
+        topology_data["topology_info"] = topology_info
 
-        # 4. 为路由器分配接口IP
-        for i, router in enumerate(routers):
-            self._assign_router_ips(router, topology_data)
-
-        # 添加IP规划摘要
-        topology_data["ip_summary"] = self._generate_ip_summary(topology_data)
-
-        print("✅ IP地址规划完成")
         return topology_data
 
-    def _find_connected_switch(self, host: Dict, switches: List[Dict], topology_data: Dict) -> Optional[Dict]:
-        """查找主机连接的交换机"""
-        host_connections = host.get("connections", [])
+    def _assign_router_interfaces_no_vlan(self, topology: Dict):
+        """为路由器分配接口IP"""
+        routers = topology["routers"]
+        switches = topology["switches"]
+
+        for router in routers:
+            router_name = router.get("name")
+            router_connections = router.get("connections", [])
+
+            if "interfaces" not in router:
+                router["interfaces"] = []
+
+            # 为每个连接分配接口
+            for i, connected_device in enumerate(router_connections):
+                # 找到连接的交换机
+                connected_switch = None
+                for switch in switches:
+                    if switch.get("name") == connected_device:
+                        connected_switch = switch
+                        break
+
+                if connected_switch and "gateway" in connected_switch:
+                    gateway_ip = connected_switch["gateway"]
+                    subnet = connected_switch.get("subnet", "24")
+
+                    interface = {
+                        "name": f"eth{i}",
+                        "ip": f"{gateway_ip}/{subnet.split('/')[1] if '/' in subnet else '24'}",
+                        "connected_to": connected_device,
+                        "subnet": connected_switch.get("subnet")
+                    }
+
+                    router["interfaces"].append(interface)
+
+                    print(f"  🌐 路由器 {router_name} 接口{i}: IP={interface['ip']}, 连接={connected_device}")
+    def _assign_ips_single_switch_vlan(self, devices: List[Dict], vlan_requirements: List[Dict], topology_data: Dict) -> Dict:
+        """
+        单交换机多VLAN的IP分配
+        同一交换机，不同端口属于不同VLAN
+        """
+        print("  🔧 单交换机多VLAN IP规划...")
+
+        # 构建VLAN到设备的映射
+        vlan_to_devices = {}
+        for vlan_req in vlan_requirements:
+            vlan_id = vlan_req.get("vlan_id")
+            vlan_to_devices[vlan_id] = vlan_req.get("devices", [])
+
+        # 为设备添加vlan字段（如果缺失）
+        for device in devices:
+            device_name = device.get("name")
+
+            # 如果设备没有vlan字段，从vlan_requirements中查找
+            if "vlan" not in device and device.get("type") == "host":
+                for vlan_id, vlan_devices in vlan_to_devices.items():
+                    if device_name in vlan_devices:
+                        device["vlan"] = vlan_id
+                        print(f"  🔄 为主机 {device_name} 推断VLAN: {vlan_id}")
+                        break
+
+        # 为每个VLAN分配不同的子网
+        vlan_subnets = {}
+
+        for vlan_req in vlan_requirements:
+            vlan_id = vlan_req.get("vlan_id")
+            vlan_name = vlan_req.get("name", f"VLAN{vlan_id}")
+
+            # 使用VLAN ID作为子网第三段
+            subnet = f"10.0.{vlan_id}.0/24"
+            vlan_subnets[vlan_id] = {
+                "subnet": subnet,
+                "name": vlan_name,
+                "network": ipaddress.IPv4Network(subnet),
+                "hosts": []  # 记录此VLAN下的主机
+            }
+
+            self.used_subnets.add(subnet)
+            print(f"  📡 VLAN{vlan_id} ({vlan_name}) 分配子网: {subnet}")
+
+        # 为主机分配IP
+        for device in devices:
+            if device.get("type") == "host":
+                host_name = device.get("name")
+                host_vlan = device.get("vlan")
+
+                if host_vlan and host_vlan in vlan_subnets:
+                    subnet_info = vlan_subnets[host_vlan]
+                    network = subnet_info["network"]
+
+                    # 从.2开始分配IP
+                    host_count = len(subnet_info["hosts"])
+                    host_ip = f"{network.network_address + 2 + host_count}/24"
+
+                    device["ip"] = host_ip
+                    device["subnet"] = subnet_info["subnet"]
+                    device["vlan"] = host_vlan
+
+                    # 不设置网关（单交换机VLAN间不通信）
+                    if "gateway" in device:
+                        del device["gateway"]
+
+                    subnet_info["hosts"].append(host_name)
+                    self.device_ip_map[host_name] = host_ip
+
+                    print(f"  💻 主机 {host_name} (VLAN{host_vlan}): IP={host_ip}")
+                else:
+                    # 默认分配
+                    host_ip = f"10.0.99.{2 + len(self.device_ip_map)}/24"
+                    device["ip"] = host_ip
+                    self.device_ip_map[host_name] = host_ip
+                    print(f"  ⚠️ 主机 {host_name}: 无VLAN信息，默认分配 {host_ip}")
+
+        # 为交换机分配管理IP
+        for device in devices:
+            if device.get("type") == "switch":
+                switch_name = device.get("name")
+                management_ip = f"10.0.0.{10 + len([d for d in devices if d.get('type') == 'switch'])}/24"
+                device["management_ip"] = management_ip
+                self.device_ip_map[switch_name] = management_ip
+                print(f"  🔄 交换机 {switch_name} 管理IP: {management_ip}")
+
+        topology_data["vlan_subnets"] = vlan_subnets
+        topology_data["ip_summary"] = self._generate_summary(devices)
+
+        return topology_data
+
+    def _assign_ips_multi_switch_vlan(self, devices: List[Dict], vlan_requirements: List[Dict], topology_data: Dict) -> Dict:
+        """
+        多交换机+路由器的VLAN IP分配
+        每个VLAN一个交换机，通过路由器连接
+        """
+        print("  🔧 多交换机+VLAN路由 IP规划...")
+
+        # 查找路由器
+        routers = [d for d in devices if d.get("type") == "router"]
+        switches = [d for d in devices if d.get("type") == "switch"]
+
+        if routers:
+            router = routers[0]
+            router_name = router.get("name")
+
+            if "interfaces" not in router:
+                router["interfaces"] = []
+
+            # 为每个VLAN/交换机分配子网
+            for i, vlan_req in enumerate(vlan_requirements):
+                vlan_id = vlan_req.get("vlan_id")
+                vlan_name = vlan_req.get("name", f"VLAN{vlan_id}")
+
+                # 子网：10.0.{vlan_id}.0/24
+                subnet = f"10.0.{vlan_id}.0/24"
+                gateway_ip = f"10.0.{vlan_id}.1"
+
+                self.used_subnets.add(subnet)
+
+                print(f"  📡 VLAN{vlan_id} ({vlan_name}) 分配子网: {subnet}, 网关: {gateway_ip}")
+
+                # 为此VLAN下的设备分配IP
+                vlan_hosts = []
+                for device_name in vlan_req.get("devices", []):
+                    if device_name.startswith("h"):  # 主机
+                        device = self._find_device(device_name, devices)
+                        if device and device.get("type") == "host":
+                            vlan_hosts.append(device)
+
+                # 为每个主机分配IP
+                for host_index, device in enumerate(vlan_hosts, 2):  # 从.2开始
+                    if host_index > 254:
+                        break
+
+                    host_ip = f"10.0.{vlan_id}.{host_index}/24"
+                    device["ip"] = host_ip
+                    device["gateway"] = gateway_ip
+                    device["subnet"] = subnet
+                    device["vlan"] = vlan_id
+
+                    self.device_ip_map[device.get("name")] = host_ip
+
+                    print(f"  💻 主机 {device.get('name')}: IP={host_ip}, 网关={gateway_ip}")
+
+                # 为路由器接口分配IP
+                if i < len(router.get("connections", [])):
+                    router_interface_ip = f"{gateway_ip}/24"
+
+                    router["interfaces"].append({
+                        "name": f"eth{i}",
+                        "ip": router_interface_ip,
+                        "vlan": vlan_id,
+                        "subnet": subnet,
+                        "connected_to": router.get("connections", [])[i] if i < len(router.get("connections", [])) else f"switch_for_vlan{vlan_id}"
+                    })
+
+                    self.interface_ip_map[f"{router_name}_eth{i}"] = router_interface_ip
+
+                    print(f"  🌐 路由器 {router_name} 接口{i}: IP={router_interface_ip}, VLAN{vlan_id}")
+
+        # 为交换机分配管理IP
+        for switch in switches:
+            switch_name = switch.get("name")
+            management_ip = f"10.0.0.{10 + len([d for d in devices if d.get('type') == 'switch'])}/24"
+            switch["management_ip"] = management_ip
+            self.device_ip_map[switch_name] = management_ip
+            print(f"  🔄 交换机 {switch_name} 管理IP: {management_ip}")
+
+        topology_data["ip_summary"] = self._generate_summary(devices)
+
+        return topology_data
+
+    def _analyze_topology(self, devices: List[Dict]) -> Dict:
+        """分析网络拓扑结构"""
+        topology = {
+            "routers": [],
+            "switches": [],
+            "hosts": [],
+            "connections": {},
+            "switch_hosts": {},
+        }
+
+        # 分类设备
+        for device in devices:
+            device_type = device.get("type", "")
+            device_name = device.get("name", "")
+
+            if device_type == "router":
+                topology["routers"].append(device)
+            elif device_type == "switch":
+                topology["switches"].append(device)
+            elif device_type == "host":
+                topology["hosts"].append(device)
+
+            # 记录连接关系
+            connections = device.get("connections", [])
+            topology["connections"][device_name] = connections
+
+        # 分析交换机连接的主机
+        for switch in topology["switches"]:
+            switch_name = switch.get("name")
+            connected_hosts = []
+
+            for host in topology["hosts"]:
+                host_connections = host.get("connections", [])
+                if switch_name in host_connections:
+                    connected_hosts.append(host)
+
+            topology["switch_hosts"][switch_name] = connected_hosts
+            print(f"  📡 交换机 {switch_name} 连接 {len(connected_hosts)} 个主机")
+
+        return topology
+
+    def _assign_subnets_to_switches_no_vlan(self, topology: Dict):
+        """为每个交换机分配子网（无VLAN模式）"""
+        switches = topology["switches"]
+
+        for i, switch in enumerate(switches):
+            switch_name = switch.get("name")
+
+            # 检查交换机是否已有子网
+            if "subnets" not in switch or not switch["subnets"]:
+                # 为新交换机分配子网
+                subnet = self._get_next_available_subnet("/24")
+                switch["subnet"] = str(subnet)
+                switch["network"] = str(subnet.network_address)
+                switch["gateway"] = str(subnet.network_address + 1)  # 默认网关.1
+                self.used_subnets.add(str(subnet))
+
+                print(f"  🔄 交换机 {switch_name} 分配子网: {subnet}")
+
+            # 分配管理IP
+            management_ip = f"10.0.0.{10 + i}/24"
+            switch["management_ip"] = management_ip
+            self.device_ip_map[switch_name] = management_ip
+
+    def _assign_host_ips_no_vlan(self, topology: Dict):
+        """为主机分配IP（无VLAN模式）"""
+        switches = topology["switches"]
+        hosts = topology["hosts"]
+        switch_hosts = topology["switch_hosts"]
+
+        # 检查网络中是否有路由器
+        has_router = len(topology["routers"]) > 0
 
         for switch in switches:
             switch_name = switch.get("name")
-            if switch_name in host_connections:
-                return switch
+            connected_hosts = switch_hosts.get(switch_name, [])
 
-        # 如果没有直接连接，检查间接连接
-        for device in topology_data["devices"]:
-            if device.get("type") == "switch" and device.get("name") in host_connections:
-                return device
+            if not connected_hosts:
+                continue
 
-        return None
+            # 确保交换机有子网
+            if "subnet" not in switch:
+                subnet = self._get_next_available_subnet("/24")
+                switch["subnet"] = str(subnet)
+                # 只有在有路由器时才设置网关
+                if has_router and "gateway" not in switch:
+                    switch["gateway"] = str(subnet.network_address + 1)
 
-    def _assign_subnet_for_switch(self, switch: Dict, topology_data: Dict):
-        """为交换机分配子网"""
-        switch_name = switch.get("name")
+            subnet_str = switch["subnet"]
+            subnet = ipaddress.IPv4Network(subnet_str)
 
-        # 计算该交换机连接的主机数量
-        connected_hosts = []
-        for device in topology_data["devices"]:
-            if device.get("type") == "host":
-                connections = device.get("connections", [])
-                if switch_name in connections:
-                    connected_hosts.append(device)
-
-        if connected_hosts:
-            # 为交换机分配一个/24子网
-            subnet_number = 2 + len(self.used_subnets)  # 从10.0.2.0开始
-            subnet = f"10.0.{subnet_number}.0/24"
-
-            if subnet not in self.used_subnets:
-                self.used_subnets.add(subnet)
-                if "subnets" not in switch:
-                    switch["subnets"] = []
-                switch["subnets"].append(subnet)
-
-                # 为交换机分配接口IP（作为网关）
-                gateway_ip = f"10.0.{subnet_number}.1"
-                switch["gateway_ip"] = gateway_ip
-
-                print(f"  📡 交换机 {switch_name} 分配子网: {subnet} 网关: {gateway_ip}")
-
-    def _assign_router_ips(self, router: Dict, topology_data: Dict):
-        """为路由器分配接口IP"""
-        router_name = router.get("name")
-        connections = router.get("connections", [])
-
-        if not connections:
-            return
-
-        # 为每个连接分配/30子网
-        for i, connected_device_name in enumerate(connections):
-            # 查找连接设备
-            connected_device = None
-            for device in topology_data["devices"]:
-                if device.get("name") == connected_device_name:
-                    connected_device = device
+            # 为主机分配IP
+            for i, host in enumerate(connected_hosts, 2):
+                if i > 254:
                     break
 
-            if connected_device:
-                # 分配/30子网
-                subnet_number = 100 + i  # 从10.0.100.0开始
-                subnet = f"10.0.{subnet_number}.0/30"
+                host_ip = str(subnet.network_address + i)
+                host["ip"] = f"{host_ip}/{subnet.prefixlen}"
+                host["subnet"] = subnet_str
 
-                router_interface_ip = f"10.0.{subnet_number}.1/30"
-                device_interface_ip = f"10.0.{subnet_number}.2/30"
+                # 只有在有路由器且交换机有网关时才设置主机网关
+                if has_router and "gateway" in switch and switch["gateway"]:
+                    host["gateway"] = switch["gateway"]
 
-                # 为路由器接口分配IP
-                if "interfaces" not in router:
-                    router["interfaces"] = []
-                router["interfaces"].append({
-                    "name": f"eth{i}",
-                    "ip": router_interface_ip,
-                    "connected_to": connected_device_name
-                })
+    def _get_next_available_subnet(self, mask: str) -> ipaddress.IPv4Network:
+        """获取下一个可用子网"""
+        if mask == "/24":
+            while True:
+                subnet = ipaddress.IPv4Network(f"10.0.{self.subnet_counter}.0/24")
+                if str(subnet) not in self.used_subnets:
+                    self.subnet_counter += 1
+                    return subnet
+                self.subnet_counter += 1
 
-                # 为连接设备分配IP
-                if connected_device.get("type") in ["switch", "router"]:
-                    if "interfaces" not in connected_device:
-                        connected_device["interfaces"] = []
-                    connected_device["interfaces"].append({
-                        "name": f"eth{i}",
-                        "ip": device_interface_ip,
-                        "connected_to": router_name
-                    })
+        elif mask == "/30":
+            subnet = ipaddress.IPv4Network(f"10.0.{self.router_link_counter}.0/30")
+            self.router_link_counter += 1
+            return subnet
 
-                self.device_ip_map[f"{router_name}_eth{i}"] = router_interface_ip
-                print(f"  🌐 路由器 {router_name} 接口{i} IP: {router_interface_ip}")
+        # 默认返回/24
+        subnet = ipaddress.IPv4Network(f"10.0.{self.subnet_counter}.0/24")
+        self.subnet_counter += 1
+        return subnet
 
-    def _generate_ip_summary(self, topology_data: Dict) -> Dict:
+    def _find_device(self, device_name: str, devices: List[Dict]) -> Optional[Dict]:
+        """在设备列表中查找设备"""
+        for device in devices:
+            if device.get("name") == device_name:
+                return device
+        return None
+
+    def _generate_summary(self, devices: List[Dict]) -> Dict:
         """生成IP规划摘要"""
         summary = {
-            "total_devices": len(topology_data.get("devices", [])),
-            "device_types": {},
-            "subnets": [],
-            "routing_table": []
+            "total_devices": len(devices),
+            "subnets": list(self.used_subnets),
+            "device_ips": {},
+            "switch_subnets": {},
+            "router_interfaces": {}
         }
 
-        # 统计设备类型
-        for device in topology_data.get("devices", []):
-            device_type = device.get("type", "unknown")
-            summary["device_types"][device_type] = summary["device_types"].get(device_type, 0) + 1
+        for device in devices:
+            name = device.get("name")
+            device_type = device.get("type", "")
 
-        # 收集所有子网
-        subnets_set = set()
-        for device in topology_data.get("devices", []):
-            if "subnet" in device:
-                subnets_set.add(device["subnet"])
-            if "subnets" in device:
-                for subnet in device["subnets"]:
-                    subnets_set.add(subnet)
+            # 记录设备IP
+            if "ip" in device:
+                summary["device_ips"][name] = device["ip"]
+            elif "management_ip" in device:
+                summary["device_ips"][name] = device["management_ip"]
 
-        summary["subnets"] = list(subnets_set)
+            # 记录交换机子网
+            if device_type == "switch" and "subnet" in device:
+                summary["switch_subnets"][name] = {
+                    "subnet": device["subnet"],
+                    "gateway": device.get("gateway", "无"),
+                    "management_ip": device.get("management_ip", "无")
+                }
+
+            # 记录路由器接口
+            if device_type == "router" and "interfaces" in device:
+                summary["router_interfaces"][name] = []
+                for interface in device["interfaces"]:
+                    summary["router_interfaces"][name].append({
+                        "name": interface.get("name"),
+                        "ip": interface.get("ip"),
+                        "connected_to": interface.get("connected_to"),
+                        "vlan": interface.get("vlan", "")
+                    })
 
         return summary
 
     def validate_ip_allocation(self, topology_data: Dict) -> Dict:
-        """
-        验证IP地址分配的合法性和唯一性
+        """验证IP分配的正确性"""
+        print("🔍 验证IP分配...")
 
-        Returns:
-            验证结果
-        """
-        print("🔍 验证IP地址分配...")
-
-        validation_result = {
+        devices = topology_data.get("devices", [])
+        validation = {
             "status": "success",
             "errors": [],
             "warnings": [],
-            "duplicate_ips": []
+            "ip_conflicts": [],
+            "gateway_issues": []
         }
 
-        # 检查是否有重复的IP地址
+        # 检查IP冲突
         ip_counter = {}
+        for device in devices:
+            device_name = device.get("name", "")
 
-        for device in topology_data.get("devices", []):
-            # 检查设备IP
+            # 设备IP
             if "ip" in device:
-                ip = device["ip"].split("/")[0]  # 去掉掩码
-                if ip in ip_counter:
-                    ip_counter[ip].append(device["name"])
-                else:
-                    ip_counter[ip] = [device["name"]]
+                ip = self._extract_ip(device["ip"])
+                if ip:
+                    self._count_ip(ip_counter, ip, device_name)
 
-            # 检查管理IP
+            # 管理IP
             if "management_ip" in device:
-                ip = device["management_ip"].split("/")[0]
-                if ip in ip_counter:
-                    ip_counter[ip].append(f"{device['name']}(management)")
-                else:
-                    ip_counter[ip] = [f"{device['name']}(management)"]
+                ip = self._extract_ip(device["management_ip"])
+                if ip:
+                    self._count_ip(ip_counter, ip, f"{device_name}_mgmt")
 
-        # 找出重复的IP
-        for ip, devices in ip_counter.items():
-            if len(devices) > 1:
-                validation_result["duplicate_ips"].append({
+            # 接口IP
+            if "interfaces" in device:
+                for interface in device["interfaces"]:
+                    if "ip" in interface:
+                        ip = self._extract_ip(interface["ip"])
+                        if ip:
+                            intf_name = interface.get("name", "")
+                            self._count_ip(ip_counter, ip, f"{device_name}_{intf_name}")
+
+        # 找出冲突
+        for ip, device_list in ip_counter.items():
+            if len(device_list) > 1:
+                validation["ip_conflicts"].append({
                     "ip": ip,
-                    "devices": devices
+                    "devices": device_list
                 })
 
-        if validation_result["duplicate_ips"]:
-            validation_result["status"] = "warning"
-            validation_result["warnings"].append("发现重复的IP地址分配")
-            for dup in validation_result["duplicate_ips"]:
-                print(f"  ⚠️  IP {dup['ip']} 被多个设备使用: {', '.join(dup['devices'])}")
+        # 检查网关问题
+        for device in devices:
+            if device.get("type") == "host" and "gateway" in device:
+                gateway = device["gateway"]
+                device_name = device.get("name")
+
+                # 检查网关是否在IP映射中
+                gateway_exists = False
+                for ip, device_list in ip_counter.items():
+                    if ip == gateway:
+                        gateway_exists = True
+                        break
+
+                if not gateway_exists:
+                    validation["gateway_issues"].append({
+                        "device": device_name,
+                        "gateway": gateway,
+                        "issue": "网关IP不存在"
+                    })
+
+        # 检查VLAN子网分配
+        vlan_mode = topology_data.get("vlan_mode", "unknown")
+        vlan_requirements = topology_data.get("vlan_requirements", [])
+
+        if vlan_mode == "single_switch" and vlan_requirements:
+            # 检查单交换机多VLAN场景
+            for vlan_req in vlan_requirements:
+                vlan_id = vlan_req.get("vlan_id")
+                vlan_hosts = [d for d in devices if d.get("vlan") == vlan_id and d.get("type") == "host"]
+
+                if len(vlan_hosts) > 0:
+                    # 检查同一VLAN的主机是否在同一子网
+                    subnets = set()
+                    for host in vlan_hosts:
+                        if "ip" in host:
+                            ip_parts = host["ip"].split(".")
+                            if len(ip_parts) >= 3:
+                                subnet = f"{ip_parts[0]}.{ip_parts[1]}.{ip_parts[2]}.0/24"
+                                subnets.add(subnet)
+
+                    if len(subnets) > 1:
+                        validation["warnings"].append(
+                            f"VLAN{vlan_id} 的主机在不同子网: {subnets}"
+                        )
+
+        # 汇总验证结果
+        if validation["ip_conflicts"]:
+            validation["status"] = "error"
+            validation["errors"].append(f"发现 {len(validation['ip_conflicts'])} 个IP冲突")
+            for conflict in validation["ip_conflicts"]:
+                print(f"  ❌ IP冲突: {conflict['ip']} 被 {conflict['devices']} 使用")
+
+        if validation["gateway_issues"]:
+            validation["status"] = "warning" if validation["status"] != "error" else "error"
+            validation["warnings"].append(f"发现 {len(validation['gateway_issues'])} 个网关问题")
+            for issue in validation["gateway_issues"]:
+                print(f"  ⚠️ 网关问题: 主机 {issue['device']} 的网关 {issue['gateway']} {issue['issue']}")
+
+        if validation["warnings"]:
+            for warning in validation["warnings"]:
+                if "VLAN" in warning:  # VLAN子网警告
+                    print(f"  ⚠️ {warning}")
+
+        if validation["status"] == "success":
+            print("  ✅ 所有IP和网关配置正确")
+
+        return validation
+
+    def _extract_ip(self, ip_str: str) -> Optional[str]:
+        """从IP字符串中提取IP地址"""
+        if not ip_str:
+            return None
+        # 去掉掩码部分
+        return ip_str.split("/")[0] if "/" in ip_str else ip_str
+
+    def _count_ip(self, counter: Dict, ip: str, device_name: str):
+        """计数IP使用情况"""
+        if ip in counter:
+            if device_name not in counter[ip]:
+                counter[ip].append(device_name)
         else:
-            print("  ✅ 所有IP地址分配唯一")
-
-        return validation_result
-
-
-# 测试函数
-def test_ip_planner():
-    """测试IP规划器"""
-    print("🧪 测试IP规划器...")
-
-    # 测试拓扑数据
-    test_topology = {
-        "topology_type": "star",
-        "devices": [
-            {"type": "controller", "name": "c0", "connections": ["s1"]},
-            {"type": "switch", "name": "s1", "connections": ["c0", "h1", "h2", "s2"]},
-            {"type": "switch", "name": "s2", "connections": ["s1", "h3", "h4"]},
-            {"type": "host", "name": "h1", "connections": ["s1"]},
-            {"type": "host", "name": "h2", "connections": ["s1"]},
-            {"type": "host", "name": "h3", "connections": ["s2"]},
-            {"type": "host", "name": "h4", "connections": ["s2"]}
-        ]
-    }
-
-    planner = IPPlanner()
-    result = planner.assign_ips(test_topology)
-
-    # 显示结果
-    print("\n📊 IP分配结果:")
-    for device in result["devices"]:
-        info = f"  - {device['name']} ({device['type']}):"
-        if "ip" in device:
-            info += f" IP={device['ip']}"
-        if "management_ip" in device:
-            info += f" 管理IP={device['management_ip']}"
-        if "gateway" in device:
-            info += f" 网关={device['gateway']}"
-        print(info)
-
-    # 验证
-    validation = planner.validate_ip_allocation(result)
-    print(f"\n验证状态: {validation['status']}")
-
-    return result
-
-
-if __name__ == "__main__":
-    test_ip_planner()
+            counter[ip] = [device_name]

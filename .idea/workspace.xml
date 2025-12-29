@@ -4,27 +4,21 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="6e276477-e49a-409f-aa4f-ec3ba4f3dd2f" name="更改" comment="仍然本地部署但升级本地模型，效果更佳">
-      <change afterPath="$PROJECT_DIR$/backend/ai_parser/deepseek_api_client.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/check_files.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/network_planner/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/network_planner/ip_planner.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/network_planner/routing_generator.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/network_planner/subnet_manager.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/network_validator.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/templates/mininet_advanced.j2" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/backend/test_modules.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
+    <list default="true" id="6e276477-e49a-409f-aa4f-ec3ba4f3dd2f" name="更改" comment="换用API提升速度和质量">
+      <change afterPath="$PROJECT_DIR$/backend/network_planner/ip_planner_enhanced.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/backend/network_planner/vlan_manager.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/backend/templates/mininet_template_vlan.j2" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/backend/test_routing_integration.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/backend/test_vlan_modes.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/ai_parser/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/ai_parser/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/ai_parser/advanced_parser.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/ai_parser/advanced_parser.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/ai_parser/topology_parser.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/ai_parser/topology_parser.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/ai_parser/deepseek_api_client.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/ai_parser/deepseek_api_client.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/backend/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/network_planner/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/network_planner/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/network_planner/ip_planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/network_planner/ip_planner.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/network_planner/routing_generator.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/network_planner/routing_generator.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/script_generator.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/script_generator.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/test_server.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/test_server.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/mininet_template.j2" beforeDir="false" afterPath="$PROJECT_DIR$/backend/templates/mininet_template.j2" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/templates/mininet_advanced.j2" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/templates/mininet_template.j2" beforeDir="false" afterPath="$PROJECT_DIR$/backend/templates/mininet_template.j2" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -79,36 +73,38 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Python.check_files.executor": "Run",
-    "Python.deepseek_api_client.executor": "Run",
-    "Python.ip_planner (1).executor": "Run",
-    "Python.ip_planner.executor": "Run",
-    "Python.local_ollama_client.executor": "Run",
-    "Python.main (1).executor": "Run",
-    "Python.main.executor": "Run",
-    "Python.network_validator.executor": "Run",
-    "Python.routing_planner.executor": "Run",
-    "Python.script_generator.executor": "Run",
-    "Python.test.executor": "Run",
-    "Python.test_deepseek_parser.executor": "Run",
-    "Python.test_local_model (1).executor": "Run",
-    "Python.test_modules (1).executor": "Run",
-    "Python.test_server (1).executor": "Run",
-    "Python.topology_parser.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "git-widget-placeholder": "API",
-    "last_opened_file_path": "D:/PycharmProjects/mininet-ai-project",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Python.check_files.executor&quot;: &quot;Run&quot;,
+    &quot;Python.deepseek_api_client.executor&quot;: &quot;Run&quot;,
+    &quot;Python.ip_planner (1).executor&quot;: &quot;Run&quot;,
+    &quot;Python.ip_planner.executor&quot;: &quot;Run&quot;,
+    &quot;Python.local_ollama_client.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main (1).executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;Python.network_validator.executor&quot;: &quot;Run&quot;,
+    &quot;Python.routing_planner.executor&quot;: &quot;Run&quot;,
+    &quot;Python.script_generator.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test_deepseek_parser.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test_local_model (1).executor&quot;: &quot;Run&quot;,
+    &quot;Python.test_modules (1).executor&quot;: &quot;Run&quot;,
+    &quot;Python.test_routing_integration.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test_server (1).executor&quot;: &quot;Run&quot;,
+    &quot;Python.test_vlan_modes.executor&quot;: &quot;Debug&quot;,
+    &quot;Python.topology_parser.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;API&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/PycharmProjects/mininet-ai-project&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="D:\PycharmProjects\mininet-ai-project\frontend\src" />
@@ -119,8 +115,8 @@
       <recent name="D:\PycharmProjects\mininet-ai-project\frontend" />
     </key>
   </component>
-  <component name="RunManager" selected="Python.routing_generator">
-    <configuration name="check_files" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+  <component name="RunManager" selected="Python.test_vlan_modes">
+    <configuration name="ip_planner" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="mininet-ai-project" />
       <option name="ENV_FILES" value="" />
       <option name="INTERPRETER_OPTIONS" value="" />
@@ -129,35 +125,12 @@
         <env name="PYTHONUNBUFFERED" value="1" />
       </envs>
       <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend/network_planner" />
       <option name="IS_MODULE_SDK" value="true" />
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
       <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/check_files.py" />
-      <option name="PARAMETERS" value="" />
-      <option name="SHOW_COMMAND_LINE" value="false" />
-      <option name="EMULATE_TERMINAL" value="false" />
-      <option name="MODULE_MODE" value="false" />
-      <option name="REDIRECT_INPUT" value="false" />
-      <option name="INPUT_FILE" value="" />
-      <method v="2" />
-    </configuration>
-    <configuration name="main (1)" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
-      <module name="mininet-ai-project" />
-      <option name="ENV_FILES" value="" />
-      <option name="INTERPRETER_OPTIONS" value="" />
-      <option name="PARENT_ENVS" value="true" />
-      <envs>
-        <env name="PYTHONUNBUFFERED" value="1" />
-      </envs>
-      <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
-      <option name="IS_MODULE_SDK" value="true" />
-      <option name="ADD_CONTENT_ROOTS" value="true" />
-      <option name="ADD_SOURCE_ROOTS" value="true" />
-      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/main.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/network_planner/ip_planner.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -212,7 +185,7 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <configuration name="test_modules (1)" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+    <configuration name="test_routing_integration" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="mininet-ai-project" />
       <option name="ENV_FILES" value="" />
       <option name="INTERPRETER_OPTIONS" value="" />
@@ -226,7 +199,7 @@
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
       <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/test_modules.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/test_routing_integration.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -258,13 +231,36 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
+    <configuration name="test_vlan_modes" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="mininet-ai-project" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/test_vlan_modes.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="Python.test_vlan_modes" />
+        <item itemvalue="Python.ip_planner" />
+        <item itemvalue="Python.test_routing_integration" />
         <item itemvalue="Python.routing_generator" />
         <item itemvalue="Python.test_server (1)" />
-        <item itemvalue="Python.test_modules (1)" />
-        <item itemvalue="Python.main (1)" />
-        <item itemvalue="Python.check_files" />
       </list>
     </recent_temporary>
   </component>
@@ -296,7 +292,9 @@
       <workItem from="1766751643260" duration="2732000" />
       <workItem from="1766816658931" duration="7587000" />
       <workItem from="1766829415195" duration="2667000" />
-      <workItem from="1766900074947" duration="300000" />
+      <workItem from="1766900074947" duration="9658000" />
+      <workItem from="1766980347454" duration="16059000" />
+      <workItem from="1766999943715" duration="342000" />
     </task>
     <task id="LOCAL-00001" summary="实现描述输入→AI解析→脚本生成">
       <option name="closed" value="true" />
@@ -322,7 +320,15 @@
       <option name="project" value="LOCAL" />
       <updated>1766296502127</updated>
     </task>
-    <option name="localTasksCounter" value="4" />
+    <task id="LOCAL-00004" summary="换用API提升速度和质量">
+      <option name="closed" value="true" />
+      <created>1766900403591</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1766900403591</updated>
+    </task>
+    <option name="localTasksCounter" value="5" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -343,11 +349,13 @@
     <MESSAGE value="实现描述输入→AI解析→脚本生成" />
     <MESSAGE value="完成最小可行产品,实现&quot;描述输入→AI解析→脚本生成→文本输出&quot;的完整流程。" />
     <MESSAGE value="仍然本地部署但升级本地模型，效果更佳" />
-    <option name="LAST_COMMIT_MESSAGE" value="仍然本地部署但升级本地模型，效果更佳" />
+    <MESSAGE value="换用API提升速度和质量" />
+    <option name="LAST_COMMIT_MESSAGE" value="换用API提升速度和质量" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/mininet_ai_project$ip_planner__1_.coverage" NAME="ip_planner (1) 覆盖结果" MODIFIED="1766648222075" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend/network_planner" />
-    <SUITE FILE_PATH="coverage/mininet_ai_project$ip_planner.coverage" NAME="ip_planner 覆盖结果" MODIFIED="1766643644492" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
+    <SUITE FILE_PATH="coverage/mininet_ai_project$ip_planner.coverage" NAME="ip_planner 覆盖结果" MODIFIED="1766909000121" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend/network_planner" />
+    <SUITE FILE_PATH="coverage/mininet_ai_project$test_routing_integration.coverage" NAME="test_routing_integration 覆盖结果" MODIFIED="1766905117691" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$deepseek_api_client.coverage" NAME="deepseek_api_client 覆盖结果" MODIFIED="1766742489053" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend/ai_parser" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$test_modules__1_.coverage" NAME="test_modules (1) 覆盖结果" MODIFIED="1766743604951" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$script_generator.coverage" NAME="script_generator 覆盖结果" MODIFIED="1766644202956" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
@@ -359,6 +367,7 @@
     <SUITE FILE_PATH="coverage/mininet_ai_project$test_local_model__1_.coverage" NAME="test_local_model (1) 覆盖结果" MODIFIED="1766132747351" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$check_files.coverage" NAME="check_files 覆盖结果" MODIFIED="1766743052985" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$test_server__1_.coverage" NAME="test_server (1) 覆盖结果" MODIFIED="1766743771485" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
+    <SUITE FILE_PATH="coverage/mininet_ai_project$test_vlan_modes.coverage" NAME="test_vlan_modes 覆盖结果" MODIFIED="1766991684496" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$test.coverage" NAME="test 覆盖结果" MODIFIED="1766742796473" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$local_ollama_client.coverage" NAME="local_ollama_client 覆盖结果" MODIFIED="1766295644812" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend/ai_parser" />
     <SUITE FILE_PATH="coverage/mininet_ai_project$main__1_.coverage" NAME="main (1) 覆盖结果" MODIFIED="1766743217711" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/backend" />

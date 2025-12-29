@@ -8,6 +8,7 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime
 from dotenv import load_dotenv
+from network_planner.vlan_manager import VLANManager
 from network_planner.routing_generator import RoutingGenerator
 # 加载环境变量
 load_dotenv()
@@ -162,13 +163,47 @@ async def generate_network(request: PromptRequest):
                 status="error",
                 message=f"拓扑解析失败: {error_msg}"
             )
+        # 2. 检查VLAN模式
+        vlan_mode = topology_data.get("vlan_mode", "unknown")
+        if vlan_mode == "single_switch":
+            print("🔧 VLAN模式: 单交换机多VLAN (隔离)")
+        elif vlan_mode == "multi_switch_with_router":
+            print("🔧 VLAN模式: 多交换机+路由器 (互通)")
+        else:
+            print("🔧 VLAN模式: 无VLAN")
 
         # 2. IP规划（如果可用）
         if ip_planner:
             topology_data = ip_planner.assign_ips(topology_data)
 
-        # 3. 生成脚本
-        mininet_script = script_generator.generate_script(topology_data)
+        # print("🏷️  正在生成VLAN配置...")
+        # try:
+        #     vlan_manager = VLANManager()
+        #     vlan_configs = vlan_manager.generate_vlan_configs(topology_data)
+        #
+        #     if vlan_configs:
+        #         topology_data["generated_vlans"] = vlan_configs
+        #         vlan_summary = vlan_manager.get_vlan_summary()
+        #         topology_data["vlan_summary"] = vlan_summary
+        #
+        #         print(f"✅ 生成 {len(vlan_configs)} 个VLAN配置")
+        # except Exception as e:
+        #     print(f"⚠️  VLAN生成失败: {e}")
+        #     topology_data["generated_vlans"] = []
+        #选择模板
+        if vlan_mode in ["single_switch", "multi_switch_with_router"]:
+                # 使用VLAN模板
+            template_name = "mininet_template_vlan.j2"
+        else:
+            # 使用普通模板
+            template_name = "mininet_template.j2"
+        # # 3. 生成脚本
+        # mininet_script = script_generator.generate_script(topology_data)
+            # 5. 生成脚本
+        mininet_script = script_generator.generate_script(
+            topology_data,
+            emplate_name=template_name
+        )
 
         # 4. 转换为前端格式
         frontend_topology = convert_to_frontend_format(topology_data)

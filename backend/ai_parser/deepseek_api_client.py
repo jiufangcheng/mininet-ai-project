@@ -62,15 +62,104 @@ class DeepSeekAPIClient:
 ## 核心任务
 严格按以下JSON格式输出网络拓扑配置，包含VLAN划分和路由需求。
 
-## 输出格式要求
+## VLAN处理规则
+
+1. 当用户描述中包含以下关键词时，需要VLAN划分：
+   - "VLAN"、"vlan"、"虚拟局域网"
+   - "部门"、"财务"、"工程"、"市场"等组织单位
+   - "隔离"、"分离"、"划分网络"
+   - "不同网络"、"安全区域"
+
+2. VLAN分配原则：
+   - 管理VLAN: VLAN 1 (默认)
+   - 用户VLAN: 从VLAN 10开始顺序分配
+   - 服务器VLAN: 从VLAN 100开始
+   - 特殊VLAN: VLAN 666 (测试)，VLAN 999 (管理)
+   - 交换机不设置vlan字段
+   - VLAN需求中，devices只包含主机，不包含交换机
+   - 交换机端口VLAN配置由后端代码自动处理
+
+3. 输出格式要求：
+   - 必须包含vlan_requirements数组
+   - 每个VLAN必须包含vlan_id、name、purpose、devices字段
+   - devices字段列出属于此VLAN的所有设备
+## VLAN拓扑设计规则
+1. 不同VLAN的主机必须连接到不同的交换机
+2. 一个交换机只能配置一个VLAN
+3. 如果需要VLAN间通信，必须通过路由器
+4. VLAN划分示例：
+   - 正确: 交换机s1(VLAN10) → 主机h1,h2；交换机s2(VLAN20) → 主机h3,h4
+   - 错误: 交换机s1同时连接VLAN10和VLAN20的主机
+##VLAN示例：
+   输入: "创建财务部(VLAN10)和工程部(VLAN20)的网络"
+   输出: 
+   "vlan_requirements": [
+     {"vlan_id": "10", "name": "finance", "purpose": "财务部网络", "devices": ["s1", "h1", "h2"]},
+     {"vlan_id": "20", "name": "engineering", "purpose": "工程部网络", "devices": ["s2", "h3", "h4"]}
+   ]
+
+##VLAN模式选择
+必须根据用户输入判断是否需要VLAN间通信，并选择合适的VLAN模式：
+
+### 模式1：单交换机多VLAN（不需要VLAN间通信）
+使用场景：
+- 用户只提到VLAN隔离，没有要求互通
+- 描述中包含"隔离"、"分离"、"安全"、"独立"
+- 描述部门网络但没有提到部门间通信
+- 没有提到路由器、路由、互通等关键词
+
+示例输入：
+- "创建两个VLAN：VLAN10和VLAN20，每个VLAN连接两台主机"
+- "为财务部和工程部划分不同的VLAN"
+- "VLAN隔离的网络"
+
+输出要求：
+- vlan_mode: "single_switch"
+- 创建一个交换机，所有主机连接到同一交换机
+- 在交换机上配置端口VLAN
+- 不需要路由器
+- 不需要routing_requirements
+
+### 模式2：多交换机+路由器（需要VLAN间通信）
+使用场景：
+- 用户明确要求VLAN间通信
+- 描述中包含"互通"、"通信"、"访问"、"共享"
+- 提到路由器、路由、三层交换
+- 描述中包含"通过路由器连接"
+- 需要访问互联网或共享资源
+
+示例输入：
+- "创建两个VLAN，VLAN间需要通信"
+- "财务部和工程部网络通过路由器互联"
+- "VLAN10和VLAN20可以互相访问"
+
+输出要求：
+- vlan_mode: "multi_switch_with_router"
+- 为每个VLAN创建一个交换机
+- 添加路由器连接所有交换机
+- 添加routing_requirements
+- 配置VLAN间路由
+
+### 输出格式
+{
+    "topology_type": "...",
+    "vlan_mode": "single_switch" 或 "multi_switch_with_router" 或“no_vlan”,
+    "devices": [...],
+    "vlan_requirements": [...],
+    "routing_requirements": [...]  # 模式2时必须有
+}
+
+
+## 完整输出格式要求
 {
     "topology_type": "star|tree|mesh|hybrid|custom",
+    "vlan_mode": "single_switch" 或 "multi_switch_with_router",
     "devices": [
         {
             "type": "host|switch|router|controller",
             "name": "设备标识符(如h1,s1,r1)",
             "connections": ["连接的设备列表"],
-            "vlan": "VLAN ID(如10,20,30) - 可选"
+            "vlan": "10或其他"  //注意：当有需要VLAN时必须输出，没有VLAN要求时不输出
         }
     ],
     "vlan_requirements": [
@@ -91,6 +180,8 @@ class DeepSeekAPIClient:
     ],
     "error": "错误信息(仅当无法理解输入时存在)"
 }
+##若无要求则vlan_requirements和routing_requirements可以置空
+
 
 ## 处理规则
 1. 必须只输出纯JSON格式，不要有任何额外文字、解释或Markdown标记
@@ -107,6 +198,22 @@ class DeepSeekAPIClient:
    - 交换机: s1, s2, s3...  
    - 路由器: r1, r2, r3...
    - 控制器: c0
+## IP分配约束条件
+1. 路由器每个接口必须在不同子网
+2. 主机网关必须指向路由器接口IP，不能指向自己  
+3. 直接连接的设备IP必须在同一子网
+4. 避免任何形式的IP地址重复
+5. 注意输出结果的准确性
+## 正确示例
+{
+    "devices": [
+        {"type": "router", "name": "r1", "interfaces": [
+            {"name": "eth0", "ip": "10.0.1.1/24", "connected_to": "s1"},
+            {"name": "eth1", "ip": "10.0.2.1/24", "connected_to": "s2"}
+        ]},
+        {"type": "host", "name": "h1", "ip": "10.0.1.10/24", "gateway": "10.0.1.1"}
+    ]
+}
 
 ## 示例参考
 示例1输入: "创建财务部和工程部的网络，每个部门一个VLAN，通过路由器互联"
@@ -158,6 +265,7 @@ class DeepSeekAPIClient:
 #             return json.loads(clean_response)
 #         except json.JSONDecodeError as e:
 #             return self._create_error_response(f"JSON解析失败: {e}")
+        print("用户输入："+user_input)
         system_prompt = self.get_enhanced_system_prompt()
         user_prompt = f"网络描述: {user_input}\n\n请严格按指定JSON格式输出，不要任何额外内容。"
 
